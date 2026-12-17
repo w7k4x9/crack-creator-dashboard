@@ -451,7 +451,7 @@ async function cmtAuto() {
 }
 
 // ---------- 추천 답글 (AI) ----------
-// aiCfg = { provider: 'claude'|'deepseek'|'', model: { claude, deepseek }, style }  ·  aiKeys = { claude, deepseek } (이 크롬에만)
+// aiCfg = { provider: 'claude'|'gemini'|'deepseek'|'', model: { claude, gemini, deepseek }, style }  ·  aiKeys = { claude, gemini, deepseek } (이 크롬에만)
 // cmtSugg = { [댓글 id]: { reply, summary, kind, at, basis } }  basis = 만들 때의 lastOther (새 말이 오면 다시 만듦)
 const AI = self.PulseAI;
 let AI_BUSY = false;

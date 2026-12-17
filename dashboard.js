@@ -31,7 +31,8 @@
     DATA.payout = o.payout || null;
     DATA.cmt = o.cmt || null;
     DATA.aiCfg = Object.assign({ provider: '', model: {}, style: '' }, o.aiCfg || {}); DATA.aiKeys = o.aiKeys || {};
-    DATA.ai = { on: !!(DATA.aiCfg.provider && DATA.aiKeys[DATA.aiCfg.provider]), len: DATA.aiCfg.length || window.PulseCmtCore.DEFAULT_LEN, autoDraft: DATA.aiCfg.autoDraft !== false, recent: DATA.aiCfg.recent || [] }; DATA.sugg = o.cmtSugg || {};
+    const aiP = window.PulseCmtCore.PROVIDERS[DATA.aiCfg.provider];
+    DATA.ai = { on: !!(aiP && DATA.aiKeys[DATA.aiCfg.provider]), providerName: aiP ? aiP.name : '', len: DATA.aiCfg.length || window.PulseCmtCore.DEFAULT_LEN, autoDraft: DATA.aiCfg.autoDraft !== false, recent: DATA.aiCfg.recent || [] }; DATA.sugg = o.cmtSugg || {};
     window.hhApplyTheme(DATA.settings.theme);
   }
   let UPD = null;
@@ -91,8 +92,8 @@
     const L = STATUS.lock;
     let btn = '스냅샷 받기';
     if (run.busy) btn = '받는 중…'; else if (L && L.hard) btn = `쉬는 중 (${Math.ceil(L.ms / 60000)}분)`;
-    $('#sideStatus').innerHTML = (UPD && UPD.available ? `<button class="btn" id="sUpd" style="justify-content:flex-start;gap:7px;color:var(--accent)"><span class="dot" style="background:var(--accent)"></span>새 버전 ${esc(UPD.latest)} 업데이트</button>` : '') + `
-      <button class="st link-like" id="sLogin" style="background:none;border:0;cursor:pointer;text-align:left" title="${STATUS.loggedIn ? '크랙에 로그인되어 있어요' : '눌러서 크랙 열기'}"><span class="dot ${STATUS.loggedIn == null ? 'idle' : STATUS.loggedIn ? 'ok' : 'no'}"></span>${STATUS.loggedIn == null ? '확인 중' : STATUS.loggedIn ? '크랙 로그인됨' : '크랙 로그인 필요'}</button>
+    $('#sideStatus').innerHTML = (UPD && UPD.available ? `<button class="btn side-upd" id="sUpd"><span class="dot" style="background:var(--accent)"></span>새 버전 ${esc(UPD.latest)} 업데이트</button>` : '') + `
+      <button class="st st-btn" id="sLogin" title="${STATUS.loggedIn ? '크랙에 로그인되어 있어요' : '눌러서 크랙 열기'}"><span class="dot ${STATUS.loggedIn == null ? 'idle' : STATUS.loggedIn ? 'ok' : 'no'}"></span>${STATUS.loggedIn == null ? '확인 중' : STATUS.loggedIn ? '크랙 로그인됨' : '크랙 로그인 필요'}</button>
       <div class="st"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.8"/></svg>마지막 기록 ${ago(m.lastTaken || (DATA.snaps.length ? DATA.snaps[DATA.snaps.length - 1].t : 0))}</div>
       <div class="st"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10a6 6 0 0 1 10.2-4.3L16 7.5M16 3.5v4h-4M16 10a6 6 0 0 1-10.2 4.3L4 12.5M4 16.5v-4h4"/></svg>자동 ${auto ? '하루 ' + auto + '번' : '꺼짐'}</div>
       ${m.lastError ? `<div class="err">${esc(m.lastError.text)}</div>` : ''}`;
@@ -168,7 +169,7 @@
         if (S.ai[id] && S.ai[id].busy) {
           S.req[id] = (S.req[id] || 0) + 1; S.ai[id] = {};
           const bar = ta.closest('.cm-box') && ta.closest('.cm-box').querySelector('.cm-ai');
-          if (bar) bar.innerHTML = `<button class="btn small" data-cai="${esc(id)}" data-hint="">✨ 추천 답글</button>`;
+          if (bar) bar.innerHTML = `<button class="btn small" data-cai="${esc(id)}" data-hint="">추천 답글</button>`;
         }
         const c = root.querySelector(`[data-ccount="${CSS.escape(id)}"]`) || document.querySelector(`[data-ccount="${CSS.escape(id)}"]`);
         if (c) c.textContent = ta.value.length;
@@ -492,7 +493,7 @@
   let PICK = new Set();
   function pageRecords() {
     const S = DATA.snaps.slice().reverse();
-    return `<div class="drop" id="drop"><b>백업 파일 불러오기</b>대시보드에서 내보낸 json 파일을 여기로 끌어다 놓거나 <button class="link" id="pickFiles">파일 고르기</button><input type="file" id="fileIn" accept=".json,application/json" multiple hidden></div>
+    return `<div class="records-wrap"><div class="drop" id="drop"><b>백업 파일 불러오기</b>대시보드에서 내보낸 json 파일을 여기로 끌어다 놓거나 <button class="link" id="pickFiles">파일 고르기</button><input type="file" id="fileIn" accept=".json,application/json" multiple hidden></div>
       <div class="row-actions">
         <button class="btn" id="expAll" ${S.length ? '' : 'disabled'}>전체 내보내기</button>
         <button class="btn danger" id="delSel" ${PICK.size ? '' : 'disabled'}>선택한 기록 지우기${PICK.size ? ` (${PICK.size})` : ''}</button>
@@ -500,7 +501,7 @@
         <span class="sub small" style="margin-left:auto">기록 ${S.length}개</span>
       </div>
       <div class="group snap-list">${(UI.recAll ? S : S.slice(0, 30)).map(s => `<label class="group-row"><input type="checkbox" data-pick="${esc(s.id)}" ${PICK.has(s.id) ? 'checked' : ''}><span class="grow num">${esc(s.id)}</span><span class="sub small">작품 ${s.works.length}개</span><span class="small ${s.account ? 'sub' : 'down'}" style="width:92px;text-align:right">${s.account ? '정산 정보 있음' : '정산 정보 없음'}</span></label>`).join('') || '<div class="group-row sub">아직 기록이 없어요.</div>'}${!UI.recAll && S.length > 30 ? `<div class="group-row more"><button class="link" data-more="recAll">이전 기록 ${S.length - 30}개 더 보기</button></div>` : ''}</div>
-      <p class="note">기록은 이 브라우저(확장 프로그램 저장소)에 보관돼요. 컴퓨터를 옮기거나 브라우저를 지우기 전에 전체 내보내기로 백업해 두세요. 지운 기록이 있어도 그 구간의 수익은 장부에 남아요.</p>`;
+      <p class="note">기록은 이 브라우저(확장 프로그램 저장소)에 보관돼요. 컴퓨터를 옮기거나 브라우저를 지우기 전에 전체 내보내기로 백업해 두세요. 지운 기록이 있어도 그 구간의 수익은 장부에 남아요.</p></div>`;
   }
   async function importFiles(files) {
     let snaps = [], ledger = null, bad = 0;
@@ -524,19 +525,25 @@
   }
 
   // ---------- 페이지: 설정 ----------
+  const AI_META = {
+    claude: { ph: 'sk-ant-…', url: 'https://console.anthropic.com/settings/keys', label: 'Anthropic 콘솔' },
+    gemini: { ph: 'AIza…', url: 'https://aistudio.google.com/apikey', label: 'Google AI Studio' },
+    deepseek: { ph: 'sk-…', url: 'https://platform.deepseek.com/api_keys', label: 'DeepSeek 콘솔' },
+  };
   function aiSettings() {
     const c = DATA.aiCfg, P = window.PulseCmtCore.PROVIDERS;
-    const pv = c.provider, key = pv && DATA.aiKeys[pv];
+    const pv = P[c.provider] ? c.provider : '', key = pv && DATA.aiKeys[pv], meta = AI_META[pv] || {};
     return `<div class="sec-h"><h2>추천 답글 (AI)</h2></div>
-      <div class="group"><div class="group-row"><div class="grow">AI<div class="sub small">댓글을 읽고, 작가님이 예전에 단 답글 말투로 초안을 써 줘요. 올리는 건 작가님이 「등록」을 눌렀을 때만이에요.</div></div>${seg('aiProv', [['', '끄기'], ['claude', 'Claude'], ['deepseek', 'DeepSeek']], pv)}</div>
-      ${pv ? `<div class="group-row"><div class="grow">모델</div><select id="aiModel" class="cm-sel">${P[pv].models.map(([v, l]) => `<option value="${v}" ${(c.model[pv] || P[pv].models[0][0]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
-      <div class="group-row"><div class="grow">${P[pv].name} API 키<div class="sub small">${key ? `저장돼 있어요 (…${esc(key.slice(-4))}). 바꾸려면 새 키를 넣어요.` : '키를 붙여 넣고 저장을 눌러요.'} 키는 이 크롬에만 저장돼요.</div></div><input type="password" id="aiKey" class="cm-sel" style="width:220px" placeholder="${pv === 'claude' ? 'sk-ant-…' : 'sk-…'}" autocomplete="off"><button class="btn" id="aiKeySave">저장</button><button class="btn" id="aiTest" ${key ? '' : 'disabled'}>연결 확인</button></div>
-      <div class="group-row" id="aiTestRow" hidden><span class="small" id="aiTestMsg"></span></div>` : ''}
-      <div class="group-row"><div class="grow">답글 길이<div class="sub small">「최대한 길게」는 800~950자 분량으로 설정·캐릭터 이야기를 꽉 채워 써요. 「예전 답글만큼」은 내 실제 평균 길이에 맞춰요.</div></div>${seg('aiLen', [['auto', '댓글에 맞추기'], ['short', '짧게'], ['normal', '예전 답글만큼'], ['long', '길게'], ['max', '최대한 길게']], c.length || window.PulseCmtCore.DEFAULT_LEN)}</div>
+      <div class="group"><div class="group-row"><div class="grow">AI 서비스<div class="sub small">댓글을 읽고, 작가님이 예전에 단 답글 말투로 초안을 써 줘요. 올리는 건 작가님이 「등록」을 눌렀을 때만이에요.</div></div>${seg('aiProv', [['', '끄기'], ['claude', 'Claude'], ['gemini', 'Google'], ['deepseek', 'DeepSeek']], pv)}</div>
+      ${pv ? `<div class="group-row"><div class="grow">모델</div><select id="aiModel" class="ai-model-sel">${P[pv].models.map(([v, l]) => `<option value="${v}" ${(c.model[pv] || P[pv].models[0][0]) === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>
+      <div class="group-row stack"><div class="grow">${esc(P[pv].name)} API 키<div class="sub small">${key ? `<span class="ai-key-state"><span class="dot ok"></span>저장됨 (…${esc(key.slice(-4))})</span>` : '키를 붙여 넣고 저장을 눌러요.'} · <a class="link" href="${meta.url}" target="_blank" rel="noopener">${esc(meta.label)}에서 발급</a> · 이 크롬에만 저장돼요.</div></div>
+      <div class="ai-key-ctl"><input type="password" id="aiKey" class="ai-key-in" placeholder="${esc(meta.ph || 'API 키')}" autocomplete="off"><button class="btn${key ? '' : ' primary'}" id="aiKeySave">저장</button><button class="btn" id="aiTest" ${key ? '' : 'disabled'}>연결 확인</button>${key ? '<button class="btn plain danger small" id="aiKeyDel">키 지우기</button>' : ''}</div></div>
+      <div class="group-row" id="aiTestRow" hidden><span class="small ai-test-msg" id="aiTestMsg"></span></div>
+      <div class="group-row stack"><div class="grow">답글 길이<div class="sub small">「최대한 길게」는 800~950자 분량으로 설정·캐릭터 이야기를 꽉 채워 써요. 「예전 답글만큼」은 내 실제 평균 길이에 맞춰요.</div></div><div class="ai-len-seg">${seg('aiLen', [['auto', '댓글에 맞추기'], ['short', '짧게'], ['normal', '예전 답글만큼'], ['long', '길게'], ['max', '최대한 길게']], c.length || window.PulseCmtCore.DEFAULT_LEN)}</div></div>
       <div class="group-row"><div class="grow">답글 열 때 자동으로 초안 쓰기<div class="sub small">꺼 두면 「답글」을 눌렀을 때 빈 칸으로 열리고, 필요할 때만 「추천 답글」을 눌러 쓸 수 있어요.</div></div><input type="checkbox" class="switch" id="aiAutoDraft" ${c.autoDraft === false ? '' : 'checked'}></div>
       <div class="group-row"><div class="grow">작품 설정 참고하기<div class="sub small">답글을 쓸 때 그 작품의 스토리 설정, 시작 설정, 키워드북, 단축어를 읽어서 설정 질문에 정확히 답하고 OOC도 설정에 맞게 짜요. 반전·엔딩은 독자가 묻지 않으면 밝히지 않아요.</div></div><input type="checkbox" class="switch" id="aiUseSet" ${c.useSettings === false ? '' : 'checked'}></div>
-      <div class="group-row" style="align-items:flex-start"><div class="grow">말투 메모 <span class="faint small">(선택)</span><div class="sub small">따로 바라는 게 있으면 적어요. 예: "닉네임은 앞 두 글자로 줄여 불러요", "^////^를 자주 써요". 안 적어도 지난 답글에서 배워요.</div></div><textarea id="aiStyle" rows="2" class="cm-style" placeholder="비워 둬도 돼요">${esc(c.style || '')}</textarea></div></div>
-      <p class="note">추천 답글을 만들 때 그 댓글 대화, 작가님이 예전에 단 답글 몇 개, (켜 두면) 그 작품 설정이 고른 AI 회사로 보내져요. 요금은 작가님 API 계정에서 나가요. 작품 설정까지 읽으면 Sonnet은 같은 작품 첫 답글이 60원 안팎, 이어지는 답글은 설정을 재사용해서 15원 안팎이에요. Haiku와 DeepSeek는 그 몇 분의 1이에요.</p>`;
+      <div class="group-row stack"><div class="grow">말투 메모 <span class="faint small">(선택)</span><div class="sub small">따로 바라는 게 있으면 적어요. 예: "닉네임은 앞 두 글자로 줄여 불러요", "^////^를 자주 써요". 안 적어도 지난 답글에서 배워요.</div></div><textarea id="aiStyle" rows="2" class="cm-style" placeholder="비워 둬도 돼요">${esc(c.style || '')}</textarea></div>` : ''}</div>
+      <p class="note">추천 답글을 만들 때 그 댓글 대화, 작가님이 예전에 단 답글 몇 개, (켜 두면) 그 작품 설정이 고른 AI 회사로 보내져요. 요금은 작가님 API 계정에서 나가요. Claude Sonnet은 설정 재사용 시 답글당 15원 안팎, Google Gemini(Hydrogen·Flash)와 Haiku·DeepSeek는 더 저렴하게 쓸 수 있어요.</p>`;
   }
   async function saveAI(patch, keys) {
     if (patch) await chrome.storage.local.set({ aiCfg: Object.assign({}, DATA.aiCfg, patch) });
@@ -544,7 +551,7 @@
   }
   function pageSettings() {
     const s = DATA.settings;
-    return `<div class="sec-h" style="margin-top:12px"><h2>크랙 연결</h2></div>
+    return `<div class="settings-wrap"><div class="sec-h"><h2>크랙 연결</h2></div>
       <div class="group"><div class="group-row"><span class="dot ${STATUS.loggedIn ? 'ok' : 'no'}"></span><div class="grow">${STATUS.loggedIn ? '크랙에 로그인되어 있어요' : '크랙에 로그인되어 있지 않아요'}<div class="sub small">이 브라우저의 크랙 로그인을 그대로 써요. 따로 로그인 정보를 저장하지 않아요.</div></div><button class="btn" id="openCrack">크랙 열기</button></div></div>
       <div class="sec-h"><h2>자동 스냅샷</h2></div>
       <div class="group"><div class="group-row"><div class="grow">받는 횟수<div class="sub small">브라우저가 켜져 있으면 30분마다 확인해서, 정한 간격이 지났을 때 알아서 받아요.</div></div>${seg('auto', [[0, '끄기'], [1, '하루 1번'], [2, '하루 2번'], [3, '하루 3번']], s.auto)}</div></div>
@@ -558,8 +565,8 @@
       <div class="group"><div class="group-row"><div class="grow">모양</div>${seg('theme', [['system', '시스템'], ['light', '라이트'], ['dark', '다크']], s.theme)}</div>
       <div class="group-row"><div class="grow">세이프 버전 합쳐 보기<div class="sub small">"작품명"과 "작품명 ˢᵃᶠᵉᵗʸ"를 한 작품으로 묶어서 봐요.</div></div><input type="checkbox" class="switch" id="grp" ${UI.group ? 'checked' : ''}></div></div>
       <div class="sec-h"><h2>업데이트</h2></div>
-      <div class="group"><div class="group-row"><div class="grow">지금 버전 ${esc(chrome.runtime.getManifest().version)}<div class="sub small">${!UPD ? '확인 중…' : !UPD.eligible ? '웹 스토어 설치본은 크롬이 알아서 업데이트해요.' : UPD.available ? `${esc(UPD.latest)} 버전이 나왔어요.` : UPD.error ? `확인하지 못했어요 (${esc(UPD.error)}). 다시 확인을 눌러 주세요.` : !UPD.checkedAt ? '아직 확인 전이에요. 다시 확인을 눌러 주세요.' : `최신 버전이에요 · ${ago(UPD.checkedAt)} 확인. 깃허브를 몇 시간마다 확인해요.`}</div></div>${UPD && UPD.eligible ? `<button class="btn" id="updCheck">다시 확인</button>` : ''}${UPD && UPD.available ? `<button class="btn primary" id="updOpen">업데이트</button>` : ''}</div></div>
-      <p class="note" style="margin-top:22px">크랙 제작자 대시보드 ${esc(chrome.runtime.getManifest().version)} · 넉넉한 취향이 클로드와 함께 만들었어요.</p>`;
+      <div class="group"><div class="group-row"><div class="grow">지금 버전 ${esc(chrome.runtime.getManifest().version)}<div class="sub small">${!UPD ? '확인 중…' : !UPD.eligible ? '웹 스토어 설치본은 크롬이 알아서 업데이트해요.' : UPD.available ? `${esc(UPD.latest)} 버전이 나왔어요.` : UPD.error ? `확인하지 못했어요 (${esc(UPD.error)}). 다시 확인을 눌러 주세요.` : !UPD.checkedAt ? '아직 확인 전이에요. 다시 확인을 눌러 주세요.' : `최신 버전이에요 · ${ago(UPD.checkedAt)} 확인. 깃허브를 몇 시간마다 확인해요.`}</div></div><div class="ctl">${UPD && UPD.eligible ? `<button class="btn" id="updCheck">다시 확인</button>` : ''}${UPD && UPD.available ? `<button class="btn primary" id="updOpen">업데이트</button>` : ''}</div></div></div>
+      <p class="note" style="margin-top:20px">크랙 제작자 대시보드 ${esc(chrome.runtime.getManifest().version)} · 넉넉한 취향이 클로드와 함께 만들었어요.</p></div>`;
   }
 
   // ---------- 작품 상세 시트 ----------
@@ -752,9 +759,10 @@
     if (t.id === 'updCheck') { t.disabled = true; t.textContent = '확인 중…'; UPD = await send({ type: 'updateStatus', force: true }); render(); toast(UPD && UPD.available ? `${UPD.latest} 버전이 나왔어요. 왼쪽 아래 업데이트를 눌러 주세요` : UPD && UPD.error ? `확인하지 못했어요 (${UPD.error})` : '최신 버전이에요'); return; }
     if (t.id === 'expAll') { exportAll(); return; }
     if (t.id === 'aiKeySave') { const k = ($('#aiKey').value || '').trim(); if (!k) { toast('키를 붙여 넣어 주세요'); return; } await saveAI(null, { [DATA.aiCfg.provider]: k }); toast('API 키를 저장했어요. 「연결 확인」으로 확인해 보세요'); return; }
-    if (t.id === 'aiTest') { const pv = DATA.aiCfg.provider, row = $('#aiTestRow'), msg = $('#aiTestMsg'); row.hidden = false; msg.className = 'small'; msg.textContent = '확인하는 중…'; t.disabled = true;
+    if (t.id === 'aiKeyDel') { const pv = DATA.aiCfg.provider, P = window.PulseCmtCore.PROVIDERS[pv]; if (!pv || !DATA.aiKeys[pv]) return; if (!(await dialog(`${P ? P.name : ''} API 키를 지울까요?`, '이 브라우저에 저장된 API 키를 삭제해요. 다시 쓰려면 키를 새로 넣어야 해요.', '지우기'))) return; const next = Object.assign({}, DATA.aiKeys); delete next[pv]; await chrome.storage.local.set({ aiKeys: next }); toast('API 키를 지웠어요'); return; }
+    if (t.id === 'aiTest') { const pv = DATA.aiCfg.provider, row = $('#aiTestRow'), msg = $('#aiTestMsg'); row.hidden = false; msg.className = 'small ai-test-msg'; msg.textContent = '확인하는 중…'; t.disabled = true;
       let r = null; try { r = await send({ type: 'aiTest', provider: pv, model: DATA.aiCfg.model[pv] || $('#aiModel').value, key: DATA.aiKeys[pv] }); } catch (e) { r = { ok: false, error: String(e) }; }
-      t.disabled = false; if (!r) { needReload(); return; } msg.className = r.ok ? 'small up' : 'small down'; msg.textContent = r.ok ? '✓ 연결됐어요. 댓글 화면에서 답글을 누르면 추천 답글이 들어가요.' : r.error; return; }
+      t.disabled = false; if (!r) { needReload(); return; } msg.className = r.ok ? 'small ai-test-msg up' : 'small ai-test-msg down'; msg.textContent = r.ok ? '✓ 연결됐어요. 댓글 화면에서 답글을 누르면 추천 답글이 들어가요.' : r.error; return; }
     if (t.id === 'rebuild') { if (await dialog('장부를 다시 계산할까요?', '지금 남아 있는 기록만으로 구간 장부를 새로 만들어요. 지운 기록 구간에서 쌓였던 수익은 사라져요.', '다시 계산')) await chrome.storage.local.set({ ledger: H.rebuildLedger(DATA.snaps, null) }); return; }
     if (t.id === 'delSel') {
       if (!PICK.size) return;
@@ -785,6 +793,7 @@
       if (UI.page === 'comments' && CM().open) { const id = CM().open; CM().open = null; patchCard(id); return; }
     }
     if (UI.page === 'calendar' && !SHEET && MODEL && MODEL.S.length && !/INPUT|SELECT|TEXTAREA/.test((e.target.tagName || '')) && { ArrowLeft: 1, ArrowRight: 1, ArrowUp: 1, ArrowDown: 1 }[e.key]) { e.preventDefault(); window.PulseCal.move(calCtx(), { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]); render(); }
+    if (e.key === 'Enter' && e.target.id === 'aiKey' && !e.isComposing) { e.preventDefault(); const b = $('#aiKeySave'); if (b) b.click(); return; }
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.fam) openSheet(e.target.dataset.fam);
   });
   window.addEventListener('hashchange', () => { UI.page = location.hash.slice(1) || 'overview'; if (UI.page === 'comments') { CM().seenView = null; CM().kept.clear(); } SHEET = null; render(); $('.main').scrollTop = 0; });
@@ -795,7 +804,7 @@
 
   if (hasChrome) {
     chrome.storage.onChanged.addListener(async (ch, area) => { if (area !== 'local') return; const wait = HOLD - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); await load(); if (UI.page === 'comments' && Object.keys(ch).every(k => k === 'aiCfg')) return; if (Object.keys(ch).every(k => k === 'cmtSugg')) { if (UI.page === 'comments' && !CM().open && !CM().aiAll) drawComments(); return; } if (ch.cmt && Object.keys(ch).length === 1) { drawNavCount(); const sig = cmtSig(); if (sig === LAST_SIG) return; LAST_SIG = sig; if (UI.page === 'comments' && !CM().open && !CM().checking && !(document.activeElement && document.activeElement.id === 'cq')) drawComments(); return; } if (ch.settings && !ch.snaps && !ch.ledger) { if (UI.page === 'records') drawSide(); else render(); return; } render(); refreshStatus(); });
-    if (chrome.runtime && chrome.runtime.onMessage) chrome.runtime.onMessage.addListener(m => { if (m.type === 'progress') { STATUS.run = m.run; drawSide(); } if (m.type === 'done') refreshStatus(); if (m.type === 'likeProgress' && UI.page === 'comments' && CM().likeAll && m.text) { CM().likeAll = m.text; const el = [...document.querySelectorAll('.cm-top .cm-spin')].find(x => x.textContent.startsWith('♥')); if (el) el.textContent = '♥ ' + m.text; } if (m.type === 'aiProgress' && UI.page === 'comments' && CM().aiAll) { if (m.text) { CM().aiAll = m.text; const el = document.querySelector('.cm-top .cm-spin'); if (el) el.textContent = '✨ ' + m.text; } } if (m.type === 'cmtProgress' && UI.page === 'comments' && CM().checking) { CM().prog = m.text; const b = document.querySelector('#cCheck span') || document.querySelector('#cCheck'); if (b && m.text) b.textContent = m.text; } if (m.type === 'grantProgress' && UI.page === 'revenue') { GRANT_PROG = m.text; const el = document.querySelector('#gFind'); if (el) { el.disabled = !!m.text; el.closest('.group-row').querySelector('.sub').textContent = m.text || '다 찾았어요'; } } });
+    if (chrome.runtime && chrome.runtime.onMessage) chrome.runtime.onMessage.addListener(m => { if (m.type === 'progress') { STATUS.run = m.run; drawSide(); } if (m.type === 'done') refreshStatus(); if (m.type === 'likeProgress' && UI.page === 'comments' && CM().likeAll && m.text) { CM().likeAll = m.text; const el = document.querySelector('.cm-top .cm-spin[data-spin="like"] span'); if (el) el.textContent = m.text; } if (m.type === 'aiProgress' && UI.page === 'comments' && CM().aiAll) { if (m.text) { CM().aiAll = m.text; const el = document.querySelector('.cm-top .cm-spin[data-spin="ai"] span'); if (el) el.textContent = m.text; } } if (m.type === 'cmtProgress' && UI.page === 'comments' && CM().checking) { CM().prog = m.text; const b = document.querySelector('#cCheck span') || document.querySelector('#cCheck'); if (b && m.text) b.textContent = m.text; } if (m.type === 'grantProgress' && UI.page === 'revenue') { GRANT_PROG = m.text; const el = document.querySelector('#gFind'); if (el) { el.disabled = !!m.text; el.closest('.group-row').querySelector('.sub').textContent = m.text || '다 찾았어요'; } } });
   }
 
   (async function start() {
